@@ -392,6 +392,41 @@ button:disabled {
   gap: 10px;
 }
 
+.sweep {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sweepRow {
+  display: grid;
+  grid-template-columns: 92px 1fr 92px;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: color-mix(in oklab, var(--bg) 75%, var(--code-bg));
+}
+
+.sweepRow.up {
+  border-color: color-mix(in oklab, #b42318 35%, var(--border));
+}
+
+.sweepBarWrap {
+  height: 10px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--bg) 65%, var(--code-bg));
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.sweepBar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), color-mix(in oklab, var(--accent) 50%, #22c55e));
+  border-radius: 999px;
+}
+
 .compareRow {
   border: 1px solid var(--border);
   border-radius: 12px;

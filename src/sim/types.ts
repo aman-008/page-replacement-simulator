@@ -1,4 +1,4 @@
-export type AlgorithmId = 'fifo' | 'lru' | 'optimal'
+export type AlgorithmId = 'fifo' | 'lru' | 'optimal' | 'clock'
 
 export type SimulationStep = {
   /** 0-based request index */

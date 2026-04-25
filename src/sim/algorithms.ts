@@ -30,6 +30,8 @@ export function simulate(algorithm: AlgorithmId, reference: number[], frameCount
       return simulateLRU(reference, frameCount)
     case 'optimal':
       return simulateOptimal(reference, frameCount)
+    case 'clock':
+      return simulateClock(reference, frameCount)
   }
 }
 
@@ -188,5 +190,61 @@ export function simulateOptimal(reference: number[], frameCount: number): Simula
   }
 
   return { algorithm: 'optimal', steps, metrics: computeMetrics(steps, frameCount) }
+}
+
+export function simulateClock(reference: number[], frameCount: number): SimulationResult {
+  const frames = initFrames(frameCount)
+  const steps: SimulationStep[] = []
+
+  // Reference bit (second chance) per frame.
+  const refBit = Array.from({ length: frameCount }, () => 0)
+  let hand = 0
+
+  for (let i = 0; i < reference.length; i++) {
+    const request = reference[i]
+    const hitIndex = frames.findIndex((p) => p === request)
+
+    let evicted: number | null = null
+    let inserted: number | null = null
+    let victimFrame: number | null = null
+    let note: string | null = null
+
+    if (hitIndex !== -1) {
+      refBit[hitIndex] = 1
+      note = `Hit: set reference bit of frame ${hitIndex + 1} to 1 (second chance).`
+      steps.push({ i, request, frames: [...frames], hit: true, evicted, inserted, victimFrame, note })
+      continue
+    }
+
+    const empty = firstEmpty(frames)
+    if (empty !== -1) {
+      frames[empty] = request
+      refBit[empty] = 1
+      victimFrame = empty
+      inserted = request
+      note = `Fault: empty frame available → loaded page ${request}, ref bit = 1.`
+      steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted, victimFrame, note })
+      continue
+    }
+
+    // Find a victim: skip frames with refBit=1 (set them to 0), evict first with refBit=0.
+    let scans = 0
+    while (refBit[hand] === 1 && scans < frameCount * 2) {
+      refBit[hand] = 0
+      hand = (hand + 1) % frameCount
+      scans++
+    }
+
+    victimFrame = hand
+    evicted = frames[victimFrame]
+    frames[victimFrame] = request
+    inserted = request
+    refBit[victimFrame] = 1
+    note = `Fault: Clock evicted page ${evicted} from frame ${victimFrame + 1} (first ref bit = 0 at hand).`
+    hand = (hand + 1) % frameCount
+    steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted, victimFrame, note })
+  }
+
+  return { algorithm: 'clock', steps, metrics: computeMetrics(steps, frameCount) }
 }
 

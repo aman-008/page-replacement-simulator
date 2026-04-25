@@ -22,7 +22,8 @@ export default function Simulator() {
     const fifo = simulate('fifo', reference, fc)
     const lru = simulate('lru', reference, fc)
     const optimal = simulate('optimal', reference, fc)
-    return { fc, fifo, lru, optimal }
+    const clock = simulate('clock', reference, fc)
+    return { fc, fifo, lru, optimal, clock }
   }, [reference, frameCount])
 
   const active: SimulationResult = results[selectedAlgorithm]
@@ -36,13 +37,30 @@ export default function Simulator() {
   const comparison = useMemo(
     () => [
       { id: 'fifo' as const, label: 'FIFO', r: results.fifo },
+      { id: 'clock' as const, label: 'Clock', r: results.clock },
       { id: 'lru' as const, label: 'LRU', r: results.lru },
       { id: 'optimal' as const, label: 'Optimal', r: results.optimal },
     ],
-    [results.fifo, results.lru, results.optimal],
+    [results.fifo, results.clock, results.lru, results.optimal],
   )
 
   const bestFaults = Math.min(...comparison.map((c) => c.r.metrics.faults))
+
+  const fifoSweep = useMemo(() => {
+    const points = Array.from({ length: 10 }, (_, idx) => {
+      const frames = idx + 1
+      const r = simulate('fifo', reference, frames)
+      return { frames, faults: r.metrics.faults }
+    })
+    const anomalies = points
+      .map((p, idx) => {
+        if (idx === 0) return null
+        const prev = points[idx - 1]
+        return p.faults > prev.faults ? { from: prev.frames, to: p.frames, prevFaults: prev.faults, faults: p.faults } : null
+      })
+      .filter(Boolean) as Array<{ from: number; to: number; prevFaults: number; faults: number }>
+    return { points, anomalies }
+  }, [reference])
 
   useEffect(() => {
     if (!playing) return
@@ -131,6 +149,7 @@ export default function Simulator() {
               }}
             >
               <option value="fifo">FIFO</option>
+              <option value="clock">Clock (Second-Chance)</option>
               <option value="lru">LRU</option>
               <option value="optimal">Optimal</option>
             </select>
@@ -365,6 +384,34 @@ export default function Simulator() {
                 </div>
               )
             })}
+          </div>
+
+          <div className="divider" />
+          <h3 className="h3">Belady’s anomaly (FIFO sweep)</h3>
+          <div className="hint">
+            Faults can increase when frames increase (FIFO). Using your current reference string, we sweep frames 1–10.
+          </div>
+          <div className="sweep">
+            {fifoSweep.points.map((p, idx) => {
+              const maxFaults = Math.max(1, ...fifoSweep.points.map((x) => x.faults))
+              const w = (p.faults / maxFaults) * 100
+              const up = idx > 0 && p.faults > fifoSweep.points[idx - 1].faults
+              return (
+                <div className={`sweepRow ${up ? 'up' : ''}`} key={p.frames}>
+                  <div className="mono">{p.frames} frames</div>
+                  <div className="sweepBarWrap" aria-hidden="true">
+                    <div className="sweepBar" style={{ width: `${w}%` }} />
+                  </div>
+                  <div className="mono">{p.faults} faults</div>
+                </div>
+              )
+            })}
+          </div>
+          <div className="hint">
+            Anomaly points: <strong>{fifoSweep.anomalies.length}</strong>
+            {fifoSweep.anomalies.length > 0
+              ? ` (e.g. ${fifoSweep.anomalies[0].from}→${fifoSweep.anomalies[0].to} frames: ${fifoSweep.anomalies[0].prevFaults}→${fifoSweep.anomalies[0].faults} faults)`
+              : ' (none for this reference string)'}
           </div>
         </div>
       </section>
