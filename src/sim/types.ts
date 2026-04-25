@@ -8,6 +8,8 @@ export type SimulationStep = {
   hit: boolean
   evicted: number | null
   inserted: number | null
+  victimFrame: number | null
+  note: string | null
 }
 
 export type SimulationMetrics = {

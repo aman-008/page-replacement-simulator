@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import '../App.css'
 import type { AlgorithmId, SimulationResult } from '../sim/types'
 import { parseReferenceString } from '../sim/parse'
@@ -11,6 +11,9 @@ export default function Simulator() {
   const [referenceRaw, setReferenceRaw] = useState<string>('7 0 1 2 0 3 0 4 2 3 0 3 2')
   const [selectedAlgorithm, setSelectedAlgorithm] = useState<AlgorithmId>('fifo')
   const [stepIndex, setStepIndex] = useState<number>(0)
+  const [playing, setPlaying] = useState(false)
+  const [speedMs, setSpeedMs] = useState<number>(650)
+  const [showTimeline, setShowTimeline] = useState(true)
 
   const reference = useMemo(() => parseReferenceString(referenceRaw), [referenceRaw])
 
@@ -40,6 +43,20 @@ export default function Simulator() {
   )
 
   const bestFaults = Math.min(...comparison.map((c) => c.r.metrics.faults))
+
+  useEffect(() => {
+    if (!playing) return
+    if (active.steps.length === 0) return
+    if (clampedStep >= maxStep) return
+    const t = window.setTimeout(() => {
+      setStepIndex((s) => Math.min(maxStep, s + 1))
+    }, Math.max(120, speedMs))
+    return () => window.clearTimeout(t)
+  }, [playing, speedMs, clampedStep, maxStep, active.steps.length])
+
+  useEffect(() => {
+    if (clampedStep >= maxStep) setPlaying(false)
+  }, [clampedStep, maxStep])
 
   return (
     <div className="app">
@@ -159,6 +176,36 @@ export default function Simulator() {
 
           {step ? (
             <div className="stepBody">
+              <div className="miniControls">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (clampedStep >= maxStep) {
+                      setStepIndex(0)
+                      setPlaying(true)
+                      return
+                    }
+                    setPlaying((p) => !p)
+                  }}
+                  disabled={active.steps.length === 0}
+                >
+                  {playing ? 'Pause' : clampedStep >= maxStep ? 'Replay' : 'Play'}
+                </button>
+                <label className="miniLabel">
+                  Speed
+                  <select value={speedMs} onChange={(e) => setSpeedMs(Number(e.target.value))}>
+                    <option value={1000}>1×</option>
+                    <option value={650}>1.5×</option>
+                    <option value={450}>2×</option>
+                    <option value={300}>3×</option>
+                  </select>
+                </label>
+                <label className="miniLabel">
+                  Timeline
+                  <input type="checkbox" checked={showTimeline} onChange={(e) => setShowTimeline(e.target.checked)} />
+                </label>
+              </div>
+
               <div className="stepSummary">
                 <div className="kv">
                   <div className="k">Request</div>
@@ -184,6 +231,12 @@ export default function Simulator() {
                 </div>
               </div>
 
+              {step.note ? (
+                <div className="note">
+                  <strong>Why?</strong> {step.note}
+                </div>
+              ) : null}
+
               <div className="framesGrid" role="table" aria-label="Frame contents">
                 <div className="framesHead" role="rowgroup">
                   <div className="cell head" role="columnheader">
@@ -206,6 +259,55 @@ export default function Simulator() {
                   ))}
                 </div>
               </div>
+
+              {showTimeline ? (
+                <div className="timelineWrap">
+                  <div className="timelineTitle">
+                    <h3 className="h3">Timeline</h3>
+                    <div className="hint">Scroll horizontally; click a column to jump to that step.</div>
+                  </div>
+                  <div className="timeline" role="table" aria-label="Timeline view">
+                    <div className="tRow tHead" role="row">
+                      <div className="tCell tSticky" role="columnheader">
+                        Frame \ Step
+                      </div>
+                      {active.steps.map((s) => (
+                        <button
+                          key={s.i}
+                          type="button"
+                          className={`tCell tHeadCell ${s.i === clampedStep ? 'tNow' : ''} ${s.hit ? 'tHit' : 'tFault'}`}
+                          onClick={() => setStepIndex(s.i)}
+                          title={`Step ${s.i + 1}: request ${s.request} (${s.hit ? 'hit' : 'fault'})`}
+                        >
+                          <span className="mono">{s.request}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {Array.from({ length: results.fc }, (_, frameIdx) => (
+                      <div className="tRow" role="row" key={frameIdx}>
+                        <div className="tCell tSticky" role="cell">
+                          Frame {frameIdx + 1}
+                        </div>
+                        {active.steps.map((s) => {
+                          const prev = s.i > 0 ? active.steps[s.i - 1].frames[frameIdx] : null
+                          const cur = s.frames[frameIdx]
+                          const changed = cur !== prev
+                          const now = s.i === clampedStep
+                          return (
+                            <div
+                              key={s.i}
+                              className={`tCell ${now ? 'tNow' : ''} ${changed ? 'tChanged' : ''}`}
+                              role="cell"
+                            >
+                              <span className="mono">{cur ?? '—'}</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : (
             <div className="empty">Enter a reference string to begin.</div>

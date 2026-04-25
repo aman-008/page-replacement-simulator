@@ -175,6 +175,113 @@ button:disabled {
   gap: 14px;
 }
 
+.miniControls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.miniLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.miniLabel select {
+  padding: 6px 8px;
+  border-radius: 10px;
+}
+
+.note {
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--bg) 70%, var(--code-bg));
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--text-h);
+}
+
+.timelineWrap {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.timelineTitle {
+  padding: 10px 12px;
+  background: color-mix(in oklab, var(--bg) 70%, var(--code-bg));
+  border-bottom: 1px solid var(--border);
+}
+
+.timelineTitle .hint {
+  margin-top: 4px;
+}
+
+.timeline {
+  overflow-x: auto;
+}
+
+.tRow {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 56px;
+  align-items: stretch;
+}
+
+.tCell {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 10px;
+  text-align: center;
+  background: var(--bg);
+}
+
+.tHead .tCell {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: color-mix(in oklab, var(--bg) 70%, var(--code-bg));
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.tSticky {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  min-width: 120px;
+  text-align: left;
+  background: color-mix(in oklab, var(--bg) 70%, var(--code-bg));
+}
+
+.tHeadCell {
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.tHit {
+  box-shadow: inset 0 -3px 0 color-mix(in oklab, #1a7f37 55%, transparent);
+}
+
+.tFault {
+  box-shadow: inset 0 -3px 0 color-mix(in oklab, #b42318 55%, transparent);
+}
+
+.tChanged {
+  background: var(--accent-bg);
+}
+
+.tNow {
+  outline: 2px solid var(--accent-border);
+  outline-offset: -2px;
+}
+
 .stepSummary {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

@@ -46,9 +46,12 @@ export function simulateFIFO(reference: number[], frameCount: number): Simulatio
 
     let evicted: number | null = null
     let inserted: number | null = null
+    let victimFrame: number | null = null
+    let note: string | null = null
 
     if (hitIndex !== -1) {
-      steps.push({ i, request, frames: [...frames], hit: true, evicted, inserted })
+      note = `Hit: page ${request} already in a frame.`
+      steps.push({ i, request, frames: [...frames], hit: true, evicted, inserted, victimFrame, note })
       continue
     }
 
@@ -57,17 +60,20 @@ export function simulateFIFO(reference: number[], frameCount: number): Simulatio
       frames[empty] = request
       queue.push(empty)
       inserted = request
-      steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted })
+      victimFrame = empty
+      note = `Fault: empty frame available → loaded page ${request}.`
+      steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted, victimFrame, note })
       continue
     }
 
     // Evict the oldest loaded frame.
-    const victimFrame = queue.shift()!
+    victimFrame = queue.shift()!
     evicted = frames[victimFrame]
     frames[victimFrame] = request
     queue.push(victimFrame)
     inserted = request
-    steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted })
+    note = `Fault: FIFO evicted oldest-loaded page ${evicted} from frame ${victimFrame + 1}.`
+    steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted, victimFrame, note })
   }
 
   return { algorithm: 'fifo', steps, metrics: computeMetrics(steps, frameCount) }
@@ -86,10 +92,13 @@ export function simulateLRU(reference: number[], frameCount: number): Simulation
 
     let evicted: number | null = null
     let inserted: number | null = null
+    let victimFrame: number | null = null
+    let note: string | null = null
 
     if (hitIndex !== -1) {
       lastUsed[hitIndex] = i
-      steps.push({ i, request, frames: [...frames], hit: true, evicted, inserted })
+      note = `Hit: page ${request} was most recently used at step ${i + 1}.`
+      steps.push({ i, request, frames: [...frames], hit: true, evicted, inserted, victimFrame, note })
       continue
     }
 
@@ -98,12 +107,14 @@ export function simulateLRU(reference: number[], frameCount: number): Simulation
       frames[empty] = request
       lastUsed[empty] = i
       inserted = request
-      steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted })
+      victimFrame = empty
+      note = `Fault: empty frame available → loaded page ${request}.`
+      steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted, victimFrame, note })
       continue
     }
 
     // Evict the least recently used frame (smallest lastUsed).
-    let victimFrame = 0
+    victimFrame = 0
     for (let f = 1; f < frameCount; f++) {
       if (lastUsed[f] < lastUsed[victimFrame]) victimFrame = f
     }
@@ -111,7 +122,8 @@ export function simulateLRU(reference: number[], frameCount: number): Simulation
     frames[victimFrame] = request
     lastUsed[victimFrame] = i
     inserted = request
-    steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted })
+    note = `Fault: LRU evicted page ${evicted} (least recently used; last used at step ${Math.max(0, lastUsed[victimFrame]) + 1}).`
+    steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted, victimFrame, note })
   }
 
   return { algorithm: 'lru', steps, metrics: computeMetrics(steps, frameCount) }
@@ -134,9 +146,12 @@ export function simulateOptimal(reference: number[], frameCount: number): Simula
 
     let evicted: number | null = null
     let inserted: number | null = null
+    let victimFrame: number | null = null
+    let note: string | null = null
 
     if (hitIndex !== -1) {
-      steps.push({ i, request, frames: [...frames], hit: true, evicted, inserted })
+      note = `Hit: page ${request} already in a frame.`
+      steps.push({ i, request, frames: [...frames], hit: true, evicted, inserted, victimFrame, note })
       continue
     }
 
@@ -144,12 +159,14 @@ export function simulateOptimal(reference: number[], frameCount: number): Simula
     if (empty !== -1) {
       frames[empty] = request
       inserted = request
-      steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted })
+      victimFrame = empty
+      note = `Fault: empty frame available → loaded page ${request}.`
+      steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted, victimFrame, note })
       continue
     }
 
     // Evict the page whose next use is farthest in the future (or never).
-    let victimFrame = 0
+    victimFrame = 0
     let victimNext = nextUseIndex(reference, i + 1, frames[0]!)
     for (let f = 1; f < frameCount; f++) {
       const page = frames[f]!
@@ -163,7 +180,11 @@ export function simulateOptimal(reference: number[], frameCount: number): Simula
     evicted = frames[victimFrame]
     frames[victimFrame] = request
     inserted = request
-    steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted })
+    note =
+      victimNext === Number.POSITIVE_INFINITY
+        ? `Fault: Optimal evicted page ${evicted} (never used again).`
+        : `Fault: Optimal evicted page ${evicted} (next used at step ${victimNext + 1}, farthest in future).`
+    steps.push({ i, request, frames: [...frames], hit: false, evicted, inserted, victimFrame, note })
   }
 
   return { algorithm: 'optimal', steps, metrics: computeMetrics(steps, frameCount) }
