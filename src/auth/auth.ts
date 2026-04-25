@@ -11,6 +11,16 @@ type StoredUser = {
 const USERS_KEY = 'prsim_users_v1'
 const SESSION_KEY = 'prsim_session_v1'
 
+function normalizeEmail(emailRaw: string): string {
+  return emailRaw.trim().toLowerCase()
+}
+
+function isValidEmail(email: string): boolean {
+  // Simple + consistent check for this demo.
+  // Allows typical addresses like name@gmail.com.
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+}
+
 function readUsers(): StoredUser[] {
   try {
     const raw = localStorage.getItem(USERS_KEY)
@@ -56,8 +66,8 @@ export function clearSession() {
 }
 
 export function signup(emailRaw: string, password: string): { ok: true; user: AuthUser } | { ok: false; error: string } {
-  const email = emailRaw.trim().toLowerCase()
-  if (!email || !email.includes('@')) return { ok: false, error: 'Enter a valid email.' }
+  const email = normalizeEmail(emailRaw)
+  if (!isValidEmail(email)) return { ok: false, error: 'Enter a valid email (example: name@gmail.com).' }
   if (password.length < 6) return { ok: false, error: 'Password must be at least 6 characters.' }
 
   const users = readUsers()
@@ -72,10 +82,12 @@ export function signup(emailRaw: string, password: string): { ok: true; user: Au
 }
 
 export function login(emailRaw: string, password: string): { ok: true; user: AuthUser } | { ok: false; error: string } {
-  const email = emailRaw.trim().toLowerCase()
+  const email = normalizeEmail(emailRaw)
+  if (!isValidEmail(email)) return { ok: false, error: 'Enter a valid email (example: name@gmail.com).' }
   const users = readUsers()
   const u = users.find((x) => x.email === email)
-  if (!u || u.password !== password) return { ok: false, error: 'Invalid email or password.' }
+  if (!u) return { ok: false, error: 'No account found for this email. Please sign up first.' }
+  if (u.password !== password) return { ok: false, error: 'Incorrect password.' }
 
   const user = { email: u.email }
   setSession(user)
