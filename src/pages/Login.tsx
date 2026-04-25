@@ -71,9 +71,6 @@ export default function Login() {
               Sign up
             </Link>
           </span>
-          <Link className="authLink" to="/">
-            Go to app
-          </Link>
         </div>
       </div>
     </div>
