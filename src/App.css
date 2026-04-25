@@ -170,6 +170,20 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.smallBtn {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.beladySummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
 .stepBody {
   display: grid;
   gap: 14px;

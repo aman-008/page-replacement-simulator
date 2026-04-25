@@ -14,6 +14,7 @@ export default function Simulator() {
   const [playing, setPlaying] = useState(false)
   const [speedMs, setSpeedMs] = useState<number>(650)
   const [showTimeline, setShowTimeline] = useState(true)
+  const [showBelady, setShowBelady] = useState(false)
 
   const reference = useMemo(() => parseReferenceString(referenceRaw), [referenceRaw])
 
@@ -388,31 +389,41 @@ export default function Simulator() {
 
           <div className="divider" />
           <h3 className="h3">Belady’s anomaly (FIFO sweep)</h3>
-          <div className="hint">
-            Faults can increase when frames increase (FIFO). Using your current reference string, we sweep frames 1–10.
+          <div className="beladySummary">
+            <div className="hint">
+              Anomaly points: <strong>{fifoSweep.anomalies.length}</strong>
+              {fifoSweep.anomalies.length > 0
+                ? ` (e.g. ${fifoSweep.anomalies[0].from}→${fifoSweep.anomalies[0].to} frames: ${fifoSweep.anomalies[0].prevFaults}→${fifoSweep.anomalies[0].faults} faults)`
+                : ' (none for this reference string)'}
+            </div>
+            <button type="button" className="smallBtn" onClick={() => setShowBelady((v) => !v)}>
+              {showBelady ? 'Hide sweep' : 'Show sweep'}
+            </button>
           </div>
-          <div className="sweep">
-            {fifoSweep.points.map((p, idx) => {
-              const maxFaults = Math.max(1, ...fifoSweep.points.map((x) => x.faults))
-              const w = (p.faults / maxFaults) * 100
-              const up = idx > 0 && p.faults > fifoSweep.points[idx - 1].faults
-              return (
-                <div className={`sweepRow ${up ? 'up' : ''}`} key={p.frames}>
-                  <div className="mono">{p.frames} frames</div>
-                  <div className="sweepBarWrap" aria-hidden="true">
-                    <div className="sweepBar" style={{ width: `${w}%` }} />
-                  </div>
-                  <div className="mono">{p.faults} faults</div>
-                </div>
-              )
-            })}
-          </div>
-          <div className="hint">
-            Anomaly points: <strong>{fifoSweep.anomalies.length}</strong>
-            {fifoSweep.anomalies.length > 0
-              ? ` (e.g. ${fifoSweep.anomalies[0].from}→${fifoSweep.anomalies[0].to} frames: ${fifoSweep.anomalies[0].prevFaults}→${fifoSweep.anomalies[0].faults} faults)`
-              : ' (none for this reference string)'}
-          </div>
+
+          {showBelady ? (
+            <>
+              <div className="hint">
+                Faults can increase when frames increase (FIFO). Using your current reference string, we sweep frames 1–10.
+              </div>
+              <div className="sweep">
+                {fifoSweep.points.map((p, idx) => {
+                  const maxFaults = Math.max(1, ...fifoSweep.points.map((x) => x.faults))
+                  const w = (p.faults / maxFaults) * 100
+                  const up = idx > 0 && p.faults > fifoSweep.points[idx - 1].faults
+                  return (
+                    <div className={`sweepRow ${up ? 'up' : ''}`} key={p.frames}>
+                      <div className="mono">{p.frames} frames</div>
+                      <div className="sweepBarWrap" aria-hidden="true">
+                        <div className="sweepBar" style={{ width: `${w}%` }} />
+                      </div>
+                      <div className="mono">{p.faults} faults</div>
+                    </div>
+                  )
+                })}
+              </div>
+            </>
+          ) : null}
         </div>
       </section>
 
