@@ -1,0 +1,279 @@
+import { useMemo, useState } from 'react'
+import '../App.css'
+import type { AlgorithmId, SimulationResult } from '../sim/types'
+import { parseReferenceString } from '../sim/parse'
+import { simulate } from '../sim/algorithms'
+import { useAuth } from '../auth/AuthContext'
+
+export default function Simulator() {
+  const auth = useAuth()
+  const [frameCount, setFrameCount] = useState<number>(3)
+  const [referenceRaw, setReferenceRaw] = useState<string>('7 0 1 2 0 3 0 4 2 3 0 3 2')
+  const [selectedAlgorithm, setSelectedAlgorithm] = useState<AlgorithmId>('fifo')
+  const [stepIndex, setStepIndex] = useState<number>(0)
+
+  const reference = useMemo(() => parseReferenceString(referenceRaw), [referenceRaw])
+
+  const results = useMemo(() => {
+    const fc = Math.max(1, Math.min(10, Math.trunc(frameCount || 1)))
+    const fifo = simulate('fifo', reference, fc)
+    const lru = simulate('lru', reference, fc)
+    const optimal = simulate('optimal', reference, fc)
+    return { fc, fifo, lru, optimal }
+  }, [reference, frameCount])
+
+  const active: SimulationResult = results[selectedAlgorithm]
+  const maxStep = Math.max(0, active.steps.length - 1)
+  const clampedStep = Math.min(maxStep, Math.max(0, stepIndex))
+  const step = active.steps[clampedStep]
+
+  const prevStep = clampedStep > 0 ? active.steps[clampedStep - 1] : null
+  const changedFrameIndex = prevStep == null ? -1 : step.frames.findIndex((v, idx) => v !== prevStep.frames[idx])
+
+  const comparison = useMemo(
+    () => [
+      { id: 'fifo' as const, label: 'FIFO', r: results.fifo },
+      { id: 'lru' as const, label: 'LRU', r: results.lru },
+      { id: 'optimal' as const, label: 'Optimal', r: results.optimal },
+    ],
+    [results.fifo, results.lru, results.optimal],
+  )
+
+  const bestFaults = Math.min(...comparison.map((c) => c.r.metrics.faults))
+
+  return (
+    <div className="app">
+      <header className="header">
+        <div>
+          <h1>Page Replacement Simulator</h1>
+          <p className="subtitle">Compare FIFO, LRU, and Optimal with step-by-step visualization and metrics.</p>
+        </div>
+        <div className="userBox">
+          <span className="chip mono">{auth.user?.email}</span>
+          <button type="button" onClick={auth.logout}>
+            Log out
+          </button>
+        </div>
+      </header>
+
+      <section className="panel">
+        <div className="controls">
+          <div className="field">
+            <label htmlFor="frames">Frames</label>
+            <input
+              id="frames"
+              type="number"
+              min={1}
+              max={10}
+              value={frameCount}
+              onChange={(e) => {
+                setFrameCount(Number(e.target.value))
+                setStepIndex(0)
+              }}
+            />
+            <div className="hint">1–10</div>
+          </div>
+
+          <div className="field grow">
+            <label htmlFor="ref">Reference string</label>
+            <textarea
+              id="ref"
+              value={referenceRaw}
+              onChange={(e) => {
+                setReferenceRaw(e.target.value)
+                setStepIndex(0)
+              }}
+              rows={2}
+              spellCheck={false}
+              placeholder="e.g. 7 0 1 2 0 3 0 4 2 3 0 3 2"
+            />
+            <div className="hint">
+              Parsed as numbers; separators allowed: spaces, commas, pipes, newlines.
+              <button
+                type="button"
+                className="linkBtn"
+                onClick={() => {
+                  setReferenceRaw('7 0 1 2 0 3 0 4 2 3 0 3 2')
+                  setFrameCount(3)
+                  setStepIndex(0)
+                }}
+              >
+                Load sample
+              </button>
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="algo">Algorithm</label>
+            <select
+              id="algo"
+              value={selectedAlgorithm}
+              onChange={(e) => {
+                setSelectedAlgorithm(e.target.value as AlgorithmId)
+                setStepIndex(0)
+              }}
+            >
+              <option value="fifo">FIFO</option>
+              <option value="lru">LRU</option>
+              <option value="optimal">Optimal</option>
+            </select>
+            <div className="hint">Visualization below</div>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid">
+        <div className="card">
+          <div className="cardHead">
+            <h2>Step-by-step</h2>
+            <div className="stepMeta">
+              <span className="chip">
+                Requests: <strong>{reference.length}</strong>
+              </span>
+              <span className="chip">
+                Frames: <strong>{results.fc}</strong>
+              </span>
+            </div>
+          </div>
+
+          <div className="stepControls">
+            <button type="button" disabled={clampedStep <= 0} onClick={() => setStepIndex((s) => Math.max(0, s - 1))}>
+              Prev
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={maxStep}
+              value={clampedStep}
+              onChange={(e) => setStepIndex(Number(e.target.value))}
+              disabled={active.steps.length === 0}
+            />
+            <button
+              type="button"
+              disabled={clampedStep >= maxStep}
+              onClick={() => setStepIndex((s) => Math.min(maxStep, s + 1))}
+            >
+              Next
+            </button>
+          </div>
+
+          {step ? (
+            <div className="stepBody">
+              <div className="stepSummary">
+                <div className="kv">
+                  <div className="k">Request</div>
+                  <div className="v mono">{step.request}</div>
+                </div>
+                <div className="kv">
+                  <div className="k">Result</div>
+                  <div className={`v ${step.hit ? 'ok' : 'bad'}`}>{step.hit ? 'Hit' : 'Fault'}</div>
+                </div>
+                <div className="kv">
+                  <div className="k">Evicted</div>
+                  <div className="v mono">{step.evicted ?? '—'}</div>
+                </div>
+                <div className="kv">
+                  <div className="k">Inserted</div>
+                  <div className="v mono">{step.inserted ?? '—'}</div>
+                </div>
+                <div className="kv">
+                  <div className="k">Index</div>
+                  <div className="v mono">
+                    {step.i + 1}/{active.steps.length}
+                  </div>
+                </div>
+              </div>
+
+              <div className="framesGrid" role="table" aria-label="Frame contents">
+                <div className="framesHead" role="rowgroup">
+                  <div className="cell head" role="columnheader">
+                    Frame
+                  </div>
+                  <div className="cell head" role="columnheader">
+                    Page
+                  </div>
+                </div>
+                <div role="rowgroup">
+                  {step.frames.map((p, idx) => (
+                    <div className="row" role="row" key={idx}>
+                      <div className="cell" role="cell">
+                        {idx + 1}
+                      </div>
+                      <div className={`cell mono ${idx === changedFrameIndex ? 'changed' : ''}`} role="cell">
+                        {p ?? '—'}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="empty">Enter a reference string to begin.</div>
+          )}
+        </div>
+
+        <div className="card">
+          <div className="cardHead">
+            <h2>Metrics</h2>
+            <div className="stepMeta">
+              <span className="chip">
+                Algorithm: <strong>{selectedAlgorithm.toUpperCase()}</strong>
+              </span>
+            </div>
+          </div>
+
+          <div className="metrics">
+            <div className="metric">
+              <div className="k">Page faults</div>
+              <div className="v mono">{active.metrics.faults}</div>
+            </div>
+            <div className="metric">
+              <div className="k">Hits</div>
+              <div className="v mono">{active.metrics.hits}</div>
+            </div>
+            <div className="metric">
+              <div className="k">Hit rate</div>
+              <div className="v mono">{(active.metrics.hitRate * 100).toFixed(1)}%</div>
+            </div>
+            <div className="metric">
+              <div className="k">Fault rate</div>
+              <div className="v mono">{(active.metrics.faultRate * 100).toFixed(1)}%</div>
+            </div>
+          </div>
+
+          <div className="divider" />
+
+          <h3 className="h3">Compare algorithms</h3>
+          <div className="compare">
+            {comparison.map((c) => {
+              const faults = c.r.metrics.faults
+              const barPct = active.metrics.requests === 0 ? 0 : (faults / active.metrics.requests) * 100
+              const isBest = faults === bestFaults
+              return (
+                <div className={`compareRow ${isBest ? 'best' : ''}`} key={c.id}>
+                  <div className="name">
+                    {c.label} {isBest ? <span className="badge">lowest faults</span> : null}
+                  </div>
+                  <div className="nums mono">
+                    {faults} faults · {(c.r.metrics.hitRate * 100).toFixed(1)}% hit
+                  </div>
+                  <div className="barWrap" aria-hidden="true">
+                    <div className="bar" style={{ width: `${barPct}%` }} />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      <footer className="footer">
+        <p>
+          Tip: try different frame counts and see how FIFO can show Belady’s anomaly, while Optimal gives the theoretical
+          minimum faults.
+        </p>
+      </footer>
+    </div>
+  )
+}
+

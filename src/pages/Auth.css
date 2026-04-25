@@ -1,0 +1,96 @@
+.authWrap {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.authCard {
+  width: min(460px, 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+
+.authHead {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.authHead p {
+  margin: 0;
+}
+
+.authForm {
+  display: grid;
+  gap: 12px;
+}
+
+.authField {
+  display: grid;
+  gap: 6px;
+}
+
+.authField label {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.authField input {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  padding: 10px 12px;
+  outline: none;
+  font: inherit;
+  color: var(--text-h);
+}
+
+.authField input:focus {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 4px var(--accent-bg);
+}
+
+.authBtn {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--bg) 75%, var(--code-bg));
+  padding: 10px 12px;
+  cursor: pointer;
+  font: inherit;
+  color: var(--text-h);
+}
+
+.authBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.authError {
+  border: 1px solid color-mix(in oklab, #b42318 35%, var(--border));
+  background: color-mix(in oklab, #b42318 10%, var(--bg));
+  color: var(--text-h);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.authFooter {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--text);
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.authLink {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
